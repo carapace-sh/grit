@@ -1,6 +1,18 @@
 //! `grit completions` — emit the shell integration script for dynamic completion.
 
-use anyhow::{anyhow, Result};
+use anyhow::Result;
+
+/// Usage mistakes specific to `grit completions` (exit code 2).
+#[derive(Debug)]
+pub struct CompletionsUsageError(pub String);
+
+impl std::fmt::Display for CompletionsUsageError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for CompletionsUsageError {}
 
 /// Write the completion script for `shell` to stdout.
 ///
@@ -8,7 +20,8 @@ use anyhow::{anyhow, Result};
 /// candidates, so completion covers branch names, tags, remotes, paths and
 /// flags without regenerating anything after a `grit` upgrade.
 pub fn run(shell: &str) -> Result<()> {
-    let shell = crate::completions::parse_shell(shell).map_err(|error| anyhow!(error))?;
+    let shell = crate::completions::parse_shell(shell)
+        .map_err(|error| anyhow::Error::new(CompletionsUsageError(error)))?;
     print!("{}", crate::completions::snippet(shell));
     Ok(())
 }

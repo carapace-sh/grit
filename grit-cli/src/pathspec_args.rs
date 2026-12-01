@@ -1,7 +1,9 @@
 //! Shared `--pathspec-from-file` / trailing path arguments for porcelain commands.
 
+use crate::completions::grit;
 use crate::rev_select::RevSelectArgs;
 use anyhow::{bail, Context, Result};
+use carapace_rs_clap::completer;
 use clap::Args;
 use grit_lib::error::PathspecFromFileParseError;
 use grit_lib::repo::Repository;
@@ -18,7 +20,7 @@ static PATHSPEC_STDIN_BYTES: OnceLock<Vec<u8>> = OnceLock::new();
 #[derive(Debug, Clone, Default, Args)]
 pub struct PathspecArgs {
     /// Files or directories to limit the command to.
-    #[arg(value_name = "PATH")]
+    #[arg(value_name = "PATH", add = completer!(grit::action_paths()))]
     pub paths: Vec<String>,
     /// Read pathspecs from a file (`-` for stdin) instead of or in addition to argv paths.
     #[arg(
@@ -36,7 +38,7 @@ pub struct PathspecArgs {
 #[derive(Debug, Clone, Default, Args)]
 pub struct TrailingPathspecArgs {
     /// Limit the command to these paths (after `--`).
-    #[arg(value_name = "PATH", last = true, allow_hyphen_values = true)]
+    #[arg(value_name = "PATH", last = true, allow_hyphen_values = true, add = completer!(grit::action_paths()))]
     pub paths: Vec<String>,
     /// Read pathspecs from a file (`-` for stdin) instead of or in addition to argv paths.
     #[arg(

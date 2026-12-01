@@ -41,7 +41,7 @@ pub struct BranchListArgs {
     )]
     pub contains: Option<String>,
     /// Sort key: `name`, `version`, or `date`.
-    #[arg(long = "sort", value_name = "KEY")]
+    #[arg(long = "sort", value_name = "KEY", add = carapace_rs_clap::completer!(crate::completions::grit::action_sort_keys()))]
     pub sort: Option<String>,
     /// Reverse sort order.
     #[arg(long = "reverse")]

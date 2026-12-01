@@ -108,6 +108,13 @@ impl ExitStatus {
         }
         if err.chain().any(|cause| {
             cause
+                .downcast_ref::<commands::completions::CompletionsUsageError>()
+                .is_some()
+        }) {
+            return Self::Usage;
+        }
+        if err.chain().any(|cause| {
+            cause
                 .downcast_ref::<grit_lib::error::Error>()
                 .is_some_and(grit_lib::error::Error::is_cancelled)
         }) {

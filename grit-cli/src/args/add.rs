@@ -30,10 +30,10 @@ pub(crate) struct AddArgs {
     #[arg(long = "patch-file", value_name = "FILE|-")]
     pub(crate) patch_file: Option<String>,
     /// Stage only the listed hunk ids from `grit diff --json` (comma-separated, repeatable).
-    #[arg(long = "hunks", value_name = "ID,...", action = clap::ArgAction::Append)]
+    #[arg(long = "hunks", value_name = "ID,...", action = clap::ArgAction::Append, add = carapace_rs_clap::completer!(crate::completions::grit::action_hunks()))]
     pub(crate) hunks: Vec<String>,
     /// Stage only new-side line ranges from `grit diff --json` (`path:start-end`, repeatable).
-    #[arg(long = "lines", value_name = "PATH:START-END", action = clap::ArgAction::Append)]
+    #[arg(long = "lines", value_name = "PATH:START-END", action = clap::ArgAction::Append, add = carapace_rs_clap::completer!(crate::completions::grit::action_line_ranges()))]
     pub(crate) lines: Vec<String>,
     /// Unified context lines when resolving `--hunks` / `--lines` (match `grit diff -U`; default 3).
     #[arg(short = 'U', long = "unified", value_name = "N")]

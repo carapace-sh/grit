@@ -177,6 +177,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          fetch-tags: true
 
       - name: Use all CPU cores for Cargo (override .cargo/config.toml jobs = 2)
         run: echo "CARGO_BUILD_JOBS=$(nproc)" >> "$GITHUB_ENV"
@@ -211,6 +212,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          fetch-tags: true
 
       - name: Use all CPU cores for Cargo (override .cargo/config.toml jobs = 2)
         run: echo "CARGO_BUILD_JOBS=$(nproc)" >> "$GITHUB_ENV"
