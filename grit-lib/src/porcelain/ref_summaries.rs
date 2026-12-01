@@ -11,7 +11,7 @@ use crate::error::{Error, Result};
 use crate::objects::{parse_commit, ObjectId, ObjectKind};
 use crate::parallel::ParallelOp;
 use crate::refs::listing::{
-    query_refs, ref_query_options_for_repo, RefKind, RefNamespace, RefQuery, RefQueryError,
+    query_refs, ref_query_options_for_repo, RefKind, RefNamespace, RefQuery,
 };
 use crate::repo::Repository;
 
@@ -65,13 +65,14 @@ pub fn list_ref_summaries(
         ..RefQuery::default()
     };
     let options = ref_query_options_for_repo(repo)?;
-    let listings = query_refs(repo, &query, &options).map_err(ref_query_error)?;
+    let listings = query_refs(repo, &query, &options)?;
     if listings.is_empty() {
         return Ok(Vec::new());
     }
+    let config = repo.config().snapshot()?;
     let threads = repo
         .thread_policy()
-        .resolve(ParallelOp::DiffContent, repo.config()?.as_ref());
+        .resolve(ParallelOp::DiffContent, config.as_ref());
     let odb = repo.odb();
     odb.with_pack_read_context(|| {
         parallel_map_indices(
@@ -91,13 +92,6 @@ pub fn list_ref_summaries(
             },
         )
     })
-}
-
-fn ref_query_error(error: RefQueryError) -> Error {
-    match error {
-        RefQueryError::Store(error) => error,
-        other => Error::Message(other.to_string()),
-    }
 }
 
 /// Subject line for the commit `oid` resolves to, reading through tags.
@@ -122,12 +116,12 @@ mod tests {
     use super::*;
     use crate::porcelain::commit::{create_commit, CommitRequest};
     use crate::porcelain::tag::{create_tag, CreateTagRequest};
-    use crate::progress::{NeverCancel, NullProgress};
+    use crate::progress::{CancelToken, NullProgress};
     use crate::repo::InitOptions;
 
     fn repo_with_commit() -> (tempfile::TempDir, Repository, ObjectId) {
         let tmp = tempfile::tempdir().expect("tempdir");
-        let repo = Repository::init(tmp.path(), &InitOptions::default()).expect("init");
+        let (repo, _) = Repository::init(tmp.path(), &InitOptions::default()).expect("init");
         let req = CommitRequest {
             message: "first subject\n\nbody\n".into(),
             author: Some(
@@ -147,7 +141,7 @@ mod tests {
             skip_pre_commit_tree_match: false,
             ..Default::default()
         };
-        let oid = create_commit(&repo, &req, &mut NullProgress, &NeverCancel)
+        let oid = create_commit(&repo, &req, &mut NullProgress, &CancelToken::never())
             .expect("commit")
             .oid;
         (tmp, repo, oid)
@@ -227,7 +221,7 @@ mod tests {
     #[test]
     fn empty_repository_lists_nothing() {
         let tmp = tempfile::tempdir().expect("tempdir");
-        let repo = Repository::init(tmp.path(), &InitOptions::default()).expect("init");
+        let (repo, _) = Repository::init(tmp.path(), &InitOptions::default()).expect("init");
 
         assert!(list_ref_summaries(&repo, &[RefNamespace::Heads])
             .expect("list")

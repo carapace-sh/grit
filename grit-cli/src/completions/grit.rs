@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use carapace_rs::{batch, style::for_keyword, Action, Context, InvokedAction};
 use grit_lib::config::environment::{Environment, RepositoryOptions};
 use grit_lib::diff::structured::StructuredHunk;
-use grit_lib::diff::{hunk_diff_bundle, hunk_ids_with_duplicate_peers, DiffOptions, DiffSide};
+use grit_lib::diff::{hunk_ids, DiffOptions, DiffSide};
 use grit_lib::index::Index;
 use grit_lib::porcelain::ref_summaries::{list_ref_summaries, RefSummary};
 use grit_lib::refs::listing::{RefKind, RefNamespace};
@@ -265,7 +265,7 @@ pub(crate) fn action_reflog_selectors() -> Action {
         let Some(repo) = repository(context) else {
             return Action::default();
         };
-        let refs = repo.reflogs().refs().unwrap_or_default();
+        let refs = repo.reflogs().list_reflog_refs().unwrap_or_default();
         let query = ReflogQuery {
             limit: Some(REFLOG_ENTRY_LIMIT),
             ..ReflogQuery::default()
@@ -462,7 +462,12 @@ pub(crate) fn action_notes_refs() -> Action {
             .list("refs/notes/")
             .unwrap_or_default()
             .into_iter()
-            .map(|(refname, _)| refname.trim_start_matches("refs/notes/").to_owned())
+            .map(|(refname, _)| {
+                refname
+                    .as_str()
+                    .trim_start_matches("refs/notes/")
+                    .to_owned()
+            })
             .collect();
         names.sort();
         names.dedup();
@@ -536,6 +541,7 @@ pub(crate) fn action_config_keys() -> Action {
             Some(repo) => {
                 keys.extend(
                     repo.config()
+                        .snapshot()
                         .map(|config| {
                             config
                                 .entries()
@@ -588,10 +594,7 @@ pub(crate) fn action_config_values(key: &str) -> Action {
             actions.push(expected);
         }
         if let Some(repo) = repository(context) {
-            let values = repo
-                .config()
-                .map(|config| config.get_all(&key))
-                .unwrap_or_default();
+            let values = repo.config().get_all(&key).unwrap_or_default();
             if !values.is_empty() {
                 actions.push(
                     Action::values(values)
@@ -685,7 +688,10 @@ pub(crate) fn action_paths() -> Action {
         let Some(work_tree) = repo.work_tree() else {
             return files.to_action();
         };
-        let Ok(index) = repo.index_handle().load() else {
+        let Ok(index) = repo
+            .index()
+            .load(&grit_lib::index::IndexLoadOptions::default())
+        else {
             return files.to_action();
         };
         let files = without_ignored(&repo, &index, work_tree, context, files);
@@ -862,14 +868,17 @@ fn hunk_tag(side: DiffSide) -> &'static str {
 /// `HEAD`; each side keeps the other side's hunks as peers so a hunk body that
 /// appears twice gets the same disambiguated id the diff command reports.
 fn hunk_candidates(repo: &Repository, context: &Context, side: DiffSide) -> Vec<HunkCandidate> {
-    let Ok(config) = repo.config() else {
+    let Ok(config) = repo.config().snapshot() else {
         return Vec::new();
     };
     let mut options = DiffOptions::from_config(config.as_ref());
     if let Some(lines) = unified_context(context) {
         options.context_lines = lines;
     }
-    let Ok(bundle) = hunk_diff_bundle(repo, &[], options) else {
+    let pathspec = grit_lib::worktree::pathspec::Pathspec::entire_tree(
+        grit_lib::worktree::pathspec::PathspecGlobalFlags::from_environment(repo.environment()),
+    );
+    let Ok(bundle) = repo.diff().hunk_bundle(&pathspec, &options) else {
         return Vec::new();
     };
     let mut candidates = Vec::new();
@@ -907,7 +916,7 @@ fn describe_hunks(
     hunks: &[StructuredHunk],
     peers: &[StructuredHunk],
 ) -> Vec<HunkCandidate> {
-    let ids = hunk_ids_with_duplicate_peers(side, path, hunks, peers);
+    let ids = hunk_ids(side, path, hunks, peers);
     hunks
         .iter()
         .zip(ids)
