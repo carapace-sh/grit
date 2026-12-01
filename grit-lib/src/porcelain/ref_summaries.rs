@@ -116,12 +116,12 @@ mod tests {
     use super::*;
     use crate::porcelain::commit::{create_commit, CommitRequest};
     use crate::porcelain::tag::{create_tag, CreateTagRequest};
-    use crate::progress::{NeverCancel, NullProgress};
+    use crate::progress::{CancelToken, NullProgress};
     use crate::repo::InitOptions;
 
     fn repo_with_commit() -> (tempfile::TempDir, Repository, ObjectId) {
         let tmp = tempfile::tempdir().expect("tempdir");
-        let repo = Repository::init(tmp.path(), &InitOptions::default()).expect("init");
+        let (repo, _) = Repository::init(tmp.path(), &InitOptions::default()).expect("init");
         let req = CommitRequest {
             message: "first subject\n\nbody\n".into(),
             author: Some(
@@ -141,7 +141,7 @@ mod tests {
             skip_pre_commit_tree_match: false,
             ..Default::default()
         };
-        let oid = create_commit(&repo, &req, &mut NullProgress, &NeverCancel)
+        let oid = create_commit(&repo, &req, &mut NullProgress, &CancelToken::never())
             .expect("commit")
             .oid;
         (tmp, repo, oid)
@@ -221,7 +221,7 @@ mod tests {
     #[test]
     fn empty_repository_lists_nothing() {
         let tmp = tempfile::tempdir().expect("tempdir");
-        let repo = Repository::init(tmp.path(), &InitOptions::default()).expect("init");
+        let (repo, _) = Repository::init(tmp.path(), &InitOptions::default()).expect("init");
 
         assert!(list_ref_summaries(&repo, &[RefNamespace::Heads])
             .expect("list")
